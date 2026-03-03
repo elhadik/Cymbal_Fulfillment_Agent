@@ -486,7 +486,7 @@ class App {
             <h4>${itemName}</h4>
             <p>Order #7829-10</p>
             <p>Purchase Date: ${formattedDate}</p>
-            <div class="price">$999.00</div>
+            <div class="price">$20.00</div>
           </div>
         </div>
         <button class="btn-confirm" id="btnConfirmReturn">Confirm Return</button>
