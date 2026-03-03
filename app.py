@@ -239,7 +239,7 @@ async def handle_session(ws_client):
                                         else:
                                             result = "Return agent is not available."
                                     elif name == "show_return_widget":
-                                        item_name = args.get("item_name", "iPhone 17")
+                                        item_name = args.get("item_name", "Medicine")
                                         logger.info(f"Sending show_return_widget to client for {item_name}")
                                         
                                         # Send widget instruction to client UI
@@ -252,7 +252,7 @@ async def handle_session(ws_client):
                                         result = "Widget successfully displayed to the user."
                                         
                                     elif name == "show_return_label_widget":
-                                        item_name = args.get("item_name", "iPhone 17")
+                                        item_name = args.get("item_name", "Medicine")
                                         logger.info(f"Sending show_return_label_widget to client for {item_name}")
                                         
                                         # Send widget instruction to client UI

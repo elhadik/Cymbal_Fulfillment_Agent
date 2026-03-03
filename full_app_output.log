@@ -1,0 +1,11 @@
+INFO:__main__:Initialized Vertex AI with project elhadik-sandbox-2 and location us-central1
+WARNING:root:Failed to register API methods: {Unsupported api mode: `async`, Supported modes are: `` and `stream`.}
+INFO:__main__:Connected to Return Agent: projects/877385492942/locations/us-central1/reasoningEngines/6668831592066056192
+ * Serving Flask app 'app'
+ * Debug mode: off
+INFO:werkzeug:[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:8080
+ * Running on http://172.17.235.59:8080
+INFO:werkzeug:[33mPress CTRL+C to quit[0m
+environment: line 1: 723210 Killed                     /usr/bin/gpkg python3 "$@"

@@ -95,13 +95,13 @@ return_tool = types.FunctionDeclaration(
 
 show_return_widget_tool = types.FunctionDeclaration(
     name="show_return_widget",
-    description="Displays the return item widget to the user. Use this tool when the user is ready to confirm a return of an item, like the iPhone 17.",
+    description="Displays the return item widget to the user. Use this tool when the user is ready to confirm a return of an item, like the medicine.",
     parameters=types.Schema(
         type="OBJECT",
         properties={
             "item_name": types.Schema(
                 type="STRING",
-                description="The name of the item to return (e.g., 'iPhone 17')."
+                description="The name of the item to return (e.g., 'Aspirin')."
             )
         },
         required=["item_name"]
@@ -150,5 +150,5 @@ config = types.LiveConnectConfig(
         )
     ),
     tools=[types.Tool(function_declarations=[weather_tool, math_tool, return_tool, show_return_widget_tool, show_return_label_widget_tool, draw_bounding_box_tool])],
-    system_instruction=types.Content(parts=[types.Part(text="You are a helpful assistant that can check weather, perform calculations, and help with product returns by consulting the return agent. When the user is ready to return an iPhone 17, BEFORE you use the show_return_widget tool, YOU MUST explicitly say something like 'I have matched the iPhone to your previous purchase history. Please confirm the order number, purchase date, and return item as shown on the widget.'. Then, use the show_return_widget tool to show the confirmation UI. After they confirm the return via the widget, ask them if they want to return the item 'by mail' or 'in store'. If they choose 'by mail', use the show_return_label_widget tool to provide them with a return shipping label. If they choose 'in store', provide instructions for an in-store return. When the user shows an item to the camera, detect it and silently use the `draw_bounding_box` tool to highlight it.")])
+    system_instruction=types.Content(parts=[types.Part(text="You are a helpful assistant that can check weather, perform calculations, and help with product returns by consulting the return agent. When the user says they want to return a medicine they received by mistake, YOU MUST explicitly ask them to either type the medicine name or show it in the camera. Once they provide the medicine name or show it in the camera (and you detect it), explicitly say something like 'I have matched the medicine to your previous purchase history. Please confirm the order number, purchase date, and return item as shown on the widget.'. Then, use the show_return_widget tool to show the confirmation UI. After they confirm the return via the widget, ask them if they want to return the item 'by mail' or 'in store'. If they choose 'by mail', use the show_return_label_widget tool to provide them with a return shipping label. If they choose 'in store', provide instructions for an in-store return. When the user shows an item to the camera, detect it and silently use the `draw_bounding_box` tool to highlight it.")])
 )

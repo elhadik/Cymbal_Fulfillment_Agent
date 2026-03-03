@@ -457,10 +457,10 @@ class App {
       if (data.widget === 'bounding_box') {
         this.drawBoundingBox(data.coordinates[0], data.coordinates[1], data.coordinates[2], data.coordinates[3]);
       } else if (data.widget === 'return_item') {
-        const itemName = data.item_name || 'iPhone 17';
+        const itemName = data.item_name || 'Medicine';
         this.renderReturnWidget(itemName);
       } else if (data.widget === 'return_label') {
-        const itemName = data.item_name || 'iPhone 17';
+        const itemName = data.item_name || 'Medicine';
         this.renderReturnLabelWidget(itemName);
       }
     }
@@ -476,7 +476,7 @@ class App {
       <div class="widget-return">
         <div class="item-details">
           <div class="item-image">
-            <img src="/static/iphone_17.png" alt="${itemName}" style="max-width: 100%; max-height: 100%; object-fit: contain;" />
+            <img src="/static/medicine.png" alt="${itemName}" style="max-width: 100%; max-height: 100%; object-fit: contain;" />
           </div>
           <div class="item-info">
             <h4>${itemName}</h4>
