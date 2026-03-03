@@ -470,6 +470,10 @@ class App {
     const div = document.createElement('div');
     div.className = 'message agent';
 
+    // Format today's date dynamically (e.g., "Oct 12, 2025")
+    const today = new Date();
+    const formattedDate = today.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
     // We add the widget directly inside an agent message bubble for consistency
     div.innerHTML = `
       Here are the details for your return:
@@ -481,7 +485,7 @@ class App {
           <div class="item-info">
             <h4>${itemName}</h4>
             <p>Order #7829-10</p>
-            <p>Purchase Date: Oct 12, 2025</p>
+            <p>Purchase Date: ${formattedDate}</p>
             <div class="price">$999.00</div>
           </div>
         </div>
