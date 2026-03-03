@@ -618,9 +618,15 @@ class App {
     this.boundingBoxCanvas.height = this.video.videoHeight;
 
     const ymin = (parseInt(yminStr, 10) / 1000) * this.video.videoHeight;
-    const xmin = (parseInt(xminStr, 10) / 1000) * this.video.videoWidth;
+    // X coordinates must be flipped because the video CSS has transform: scaleX(-1)
+    const rawXmin = (parseInt(xminStr, 10) / 1000) * this.video.videoWidth;
+    const rawXmax = (parseInt(xmaxStr, 10) / 1000) * this.video.videoWidth;
+
+    // Reverse the X coordinates
+    const xmin = this.video.videoWidth - rawXmax;
+    const xmax = this.video.videoWidth - rawXmin;
+
     const ymax = (parseInt(ymaxStr, 10) / 1000) * this.video.videoHeight;
-    const xmax = (parseInt(xmaxStr, 10) / 1000) * this.video.videoWidth;
 
     ctx.clearRect(0, 0, this.boundingBoxCanvas.width, this.boundingBoxCanvas.height);
 
