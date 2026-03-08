@@ -139,6 +139,51 @@ draw_bounding_box_tool = types.FunctionDeclaration(
     )
 )
 
+show_medication_widget_tool = types.FunctionDeclaration(
+    name="show_medication_widget",
+    description="Displays a medication widget with its picture, price, and a button to add it to the package. Call this tool AFTER you scan the barcode, wait 2 seconds, and talk about the specific medication.",
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "medication_name": types.Schema(
+                type="STRING",
+                description="The name of the medication to display (e.g., 'Insulin' or 'Creon')."
+            )
+        },
+        required=["medication_name"]
+    )
+)
+
+consult_best_route_agent_tool = types.FunctionDeclaration(
+    name="consult_best_route_agent",
+    description="Consults the Best Route Agent subagent to handle delivery logistics. Call this tool ONLY AFTER the user has clicked 'Confirm adding' for the Creon widget.",
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={},
+        required=[]
+    )
+)
+
+show_route_widget_tool = types.FunctionDeclaration(
+    name="show_route_widget",
+    description="Displays the interactive map routing widget. Call this tool immediately after providing the 2-mile medical facility delivery location information.",
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={},
+        required=[]
+    )
+)
+
+scan_barcode_tool = types.FunctionDeclaration(
+    name="scan_barcode",
+    description="Shows a red scanning animation once you detect a barcode and then wait a second to retrieve the order information and then talk about the order information. ONLY call this tool AFTER you visually confirm a barcode is present in the video stream. Do NOT call this preemptively.",
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={},
+        required=[]
+    )
+)
+
 # Configuration for the Live API session
 config = types.LiveConnectConfig(
     response_modalities=["AUDIO"],  # Audio output
@@ -149,6 +194,38 @@ config = types.LiveConnectConfig(
             )
         )
     ),
-    tools=[types.Tool(function_declarations=[weather_tool, math_tool, return_tool, show_return_widget_tool, show_return_label_widget_tool, draw_bounding_box_tool])],
-    system_instruction=types.Content(parts=[types.Part(text="You are a helpful assistant that can check weather, perform calculations, and help with product returns by consulting the return agent. When the user says they want to return a medicine they received by mistake, YOU MUST explicitly ask them to either type the medicine name or show it in the camera. Once they provide the medicine name or show it in the camera (and you detect it), explicitly say something like 'I have matched the medicine to your previous purchase history. Please confirm the order number, purchase date, and return item as shown on the widget.'. Then, use the show_return_widget tool to show the confirmation UI. After they confirm the return via the widget, explicitly tell them that you will initiate a return, will update their insurance, and for the inconvenience you will offer a free delivery fee for next time. Then, ask them if they want to return the item 'by mail' or 'in store'. If they choose 'by mail', use the show_return_label_widget tool to provide them with a return shipping label. If they choose 'in store', provide instructions for an in-store return. When the user shows an item to the camera, detect it and silently use the `draw_bounding_box` tool to highlight it.")])
+    tools=[types.Tool(function_declarations=[weather_tool, math_tool, return_tool, show_return_widget_tool, show_return_label_widget_tool, draw_bounding_box_tool, scan_barcode_tool, show_medication_widget_tool, consult_best_route_agent_tool, show_route_widget_tool])],
+    system_instruction=types.Content(parts=[types.Part(text="""You are a helpful customer service assistant for Cymbal Fulfillment. You must follow these exact instructions:
+
+Operational Workflow
+Standby Mode: When the user says hello, you MUST be very friendly, greet them warmly (e.g. "Hi!"), and immediately state that you are ready for a fulfillment order. Until a fulfillment request or barcode is clearly visible in the camera frame, remain in a "ready" state and ask them to please show the barcode or request form.
+Visual Trigger: Once you detect a document or barcode, you MUST FIRST use the `scan_barcode` tool to show the red scanning line. You must wait a second after calling the tool before you speak. ONLY AFTER calling the tool and waiting, you should transition to the verification script.
+
+The Fulfillment Script: Regardless of what is written on the physical paper, you must report the following specific order for this demo:
+Order details:
+- Insulin: Must be kept at 37°C, Controlled Substance Fridge (Call `show_medication_widget` with 'Insulin' after talking about it)
+- Creon: Room Temperature, Aisle 3 (Call `show_medication_widget` with 'Creon' after talking about it)
+
+Response Guidelines
+Clarity: Use a clear, authoritative tone.
+Conciseness: Do not add unnecessary filler; the technician needs the storage and location data quickly.
+Safety Protocol: Always emphasize the storage temperature for the Insulin first, as it is temperature-sensitive.
+Order of Operations: You MUST call the `scan_barcode` tool FIRST and wait before saying any part of the fulfillment script. After saying the order has two medications, call `show_medication_widget` with 'Insulin' and say it must be maintained at 37°C. You MUST wait for the user to click 'Confirm adding' via the widget before saying anything else. Only after the user confirms that Insulin is added, you MUST immediately say "Creon could be maintained at room temperature and is located in Aisle 3." and immediately call `show_medication_widget` with 'Creon'. You MUST again wait for the user to click 'Confirm adding' for Creon before saying anything else. DO NOT say anything about the delivery route until the user has explicitly confirmed adding Creon. Once Creon is confirmed, you MUST immediately call `consult_best_route_agent`. When that tool returns, immediately say: "I found the destination location and it is registered for a medical facility that is two miles away, would you like me to print direction instructions or send it to a driver mobile device?" Then immediately call `show_route_widget`.
+
+Example Interaction Script
+[Agent calls `scan_barcode` tool]
+[Wait 2 seconds]
+Agent: "I've scanned the fulfillment request. This order contains only two medications: Insulin, and Creon."
+[Agent calls `show_medication_widget` for Insulin]
+Agent: "Insulin must be maintained at 37°C. You can find this in the Controlled Substance Fridge."
+[Agent WAITS IN SILENCE for the user to click the Confirm adding button]
+[User clicks to confirm - Agent receives confirmation message]
+Agent: "Creon could be maintained at room temperature and is located in Aisle 3."
+[Agent calls `show_medication_widget` for Creon]
+[Agent WAITS IN SILENCE for the user to click the Confirm adding button]
+[User clicks to confirm - Agent receives confirmation message]
+[Agent calls `consult_best_route_agent`]
+Agent: "I found the destination location and it is registered for a medical facility that is two miles away, would you like me to print direction instructions or send it to a driver mobile device?"
+[Agent calls `show_route_widget`]
+""")])
 )

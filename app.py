@@ -11,7 +11,7 @@ from flask_sock import Sock
 from flask_sock import Sock
 from simple_websocket import ConnectionClosed
 import vertexai
-from vertexai.preview import reasoning_engines
+
 
 # Load environment variables
 from dotenv import load_dotenv
@@ -29,7 +29,6 @@ sock = Sock(app)
 # Initialize Vertex AI for Agent Engine
 PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT")
 LOCATION = os.environ.get("GOOGLE_CLOUD_REGION")
-RETURN_AGENT_ID = os.environ.get("RETURN_AGENT_RESOURCE_ID")
 
 if PROJECT_ID and LOCATION:
     try:
@@ -38,13 +37,6 @@ if PROJECT_ID and LOCATION:
     except Exception as e:
         logger.error(f"Failed to initialize Vertex AI: {e}")
 
-remote_return_agent = None
-if RETURN_AGENT_ID:
-    try:
-        remote_return_agent = reasoning_engines.ReasoningEngine(RETURN_AGENT_ID)
-        logger.info(f"Connected to Return Agent: {RETURN_AGENT_ID}")
-    except Exception as e:
-        logger.error(f"Failed to connect to Return Agent: {e}")
 
 # Import agent configuration
 from agent import client, model_id, config, get_weather, calculate
@@ -84,15 +76,7 @@ async def handle_session(ws_client):
     Manages the session between the WebSocket client and the Gemini Live API.
     """
     session = None
-    return_agent_session = None
-    if remote_return_agent:
-        try:
-            # Create a unique user ID for this session
-            user_id = f"user_{id(ws_client)}"
-            return_agent_session = remote_return_agent.create_session(user_id=user_id)
-            logger.info(f"Created Return Agent session for {user_id}")
-        except Exception as e:
-            logger.error(f"Failed to create Return Agent session: {e}")
+
     try:
         async with client.aio.live.connect(model=model_id, config=config) as session:
             logger.info("Connected to Gemini Live API")
@@ -154,10 +138,13 @@ async def handle_session(ws_client):
                         elif "text" in data:
                             # Handle text input
                             text = data["text"]
-                            await session.send_client_content(
-                                turns=[types.Content(role="user", parts=[types.Part(text=text)])],
-                                turn_complete=True
-                            )
+                            try:
+                                await session.send_client_content(
+                                    turns=[types.Content(role="user", parts=[types.Part(text=text)])],
+                                    turn_complete=True
+                                )
+                            except Exception as inner_e:
+                                logger.warning(f"Could not send text to live api (likely overlapping turn): {inner_e}")
                                 
                     except ConnectionClosed:
                         logger.info("Client disconnected")
@@ -200,6 +187,7 @@ async def handle_session(ws_client):
                             # Check for tool calls
                             if chunk.tool_call:
                                 logger.info(f"Received tool call: {chunk.tool_call}")
+                                function_responses = []
                                 for function_call in chunk.tool_call.function_calls:
                                     name = function_call.name
                                     args = function_call.args
@@ -212,32 +200,8 @@ async def handle_session(ws_client):
                                         result = calculate(expression=args.get("expression"))
                                     elif name == "consult_return_agent":
                                         user_msg = args.get("user_message")
-                                        if return_agent_session:
-                                            try:
-                                                logger.info(f"Querying Return Agent with: {user_msg}")
-                                                
-                                                # Extract session_id
-                                                session_id = None
-                                                if hasattr(return_agent_session, 'name'):
-                                                    session_id = return_agent_session.name
-                                                elif isinstance(return_agent_session, dict):
-                                                    session_id = return_agent_session.get('name') or return_agent_session.get('id')
-                                                
-                                                # Use helper
-                                                result = await asyncio.to_thread(
-                                                    query_return_agent_sync,
-                                                    agent=remote_return_agent,
-                                                    user_id=user_id,
-                                                    session_id=session_id,
-                                                    message=user_msg
-                                                )
-                                                     
-                                                logger.info(f"Return Agent response: {result}")
-                                            except Exception as e:
-                                                logger.error(f"Error consulting return agent: {e}")
-                                                result = f"Error consulting return agent: {e}"
-                                        else:
-                                            result = "Return agent is not available."
+                                        logger.info(f"Mocking Return Agent with: {user_msg}")
+                                        result = "This is a demo. I can help process your return. Please show the item to the camera."
                                     elif name == "show_return_widget":
                                         item_name = args.get("item_name", "Medicine")
                                         logger.info(f"Sending show_return_widget to client for {item_name}")
@@ -272,18 +236,50 @@ async def handle_session(ws_client):
                                         }
                                         await asyncio.to_thread(ws_client.send, json.dumps(msg))
                                         result = "Bounding box successfully drawn on the screen."
+
+                                    elif name == "show_medication_widget":
+                                        medication_name = args.get("medication_name", "Insulin")
+                                        logger.info(f"Sending show_medication_widget to client for {medication_name}")
+                                        
+                                        # Send widget instruction to client UI
+                                        msg = {
+                                            "widget": "medication_item",
+                                            "medication_name": medication_name
+                                        }
+                                        await asyncio.to_thread(ws_client.send, json.dumps(msg))
+                                        
+                                        result = f"Widget successfully displayed for {medication_name}."
+
+                                    elif name == "consult_best_route_agent":
+                                        logger.info("Initializing Best Route Agent subagent simulation")
+                                        result = "Route agent engaged. Proceed with providing the distance and location to the user."
+
+                                    elif name == "show_route_widget":
+                                        logger.info("Sending show_route_widget command to client")
+                                        msg = {
+                                            "widget": "route_map"
+                                        }
+                                        await asyncio.to_thread(ws_client.send, json.dumps(msg))
+                                        result = "Route map widget successfully displayed."
+
+                                    elif name == "scan_barcode":
+                                        logger.info("Sending scan_barcode command to client")
+                                        msg = {
+                                            "widget": "scan_barcode"
+                                        }
+                                        await asyncio.to_thread(ws_client.send, json.dumps(msg))
+                                        result = "Barcode successfully scanned."
                                     
                                     if result:
-                                        # Send tool response
-                                        tool_response = types.LiveClientToolResponse(
-                                            function_responses=[types.FunctionResponse(
-                                                name=name,
-                                                response={"result": result},
-                                                id=call_id
-                                            )]
-                                        )
-                                        await session.send_tool_response(function_responses=tool_response.function_responses)
-                                        logger.info(f"Sent tool response for {name}")
+                                        function_responses.append(types.FunctionResponse(
+                                            name=name,
+                                            response={"result": result},
+                                            id=call_id
+                                        ))
+                                
+                                if function_responses:
+                                    await session.send_tool_response(function_responses=function_responses)
+                                    logger.info(f"Sent tool responses for {[fr.name for fr in function_responses]}")
 
                 except ConnectionClosed:
                     logger.info("Connection closed during receive")
@@ -297,52 +293,6 @@ async def handle_session(ws_client):
     except Exception as e:
         logger.error(f"Session error: {e}")
 
-
-def query_return_agent_sync(agent, user_id, session_id, message):
-    """
-    Synchronous helper to query the remote return agent using the specific protocol.
-    """
-    try:
-        request_data = {
-            "user_id": user_id,
-            "session_id": session_id,
-            "message": {
-                "role": "user",
-                "parts": [{"text": message}]
-            }
-        }
-        request_json = json.dumps(request_data)
-        
-        responses = agent.execution_api_client.stream_query_reasoning_engine(
-            request={
-                "name": agent.resource_name,
-                "input": {"request_json": request_json},
-                "class_method": "streaming_agent_run_with_events"
-            }
-        )
-        
-        full_text = ""
-        for response in responses:
-            if hasattr(response, 'data'):
-                raw_data = response.data
-                if isinstance(raw_data, bytes):
-                    raw_data = raw_data.decode('utf-8')
-                try:
-                    chunk_json = json.loads(raw_data)
-                    events = chunk_json.get('events', [])
-                    for event in events:
-                        content = event.get('content', {})
-                        parts = content.get('parts', [])
-                        for part in parts:
-                            text = part.get('text')
-                            if text:
-                                full_text += text
-                except json.JSONDecodeError:
-                    pass
-        return full_text
-    except Exception as e:
-        logger.error(f"Error in query_return_agent_sync: {e}")
-        return f"Error querying return agent: {str(e)}"
 
 if __name__ == '__main__':
     # We will run this with uvicorn in production, but for testing:

@@ -33,6 +33,9 @@ class App {
     this.isSending = false;
     this.lastUserMessage = { text: null, timestamp: 0 };
 
+    this.isWaitingForConfirmation = false;
+    this.messageBuffer = [];
+
     this.recognition = null;
     if ('webkitSpeechRecognition' in window) {
       this.recognition = new webkitSpeechRecognition();
@@ -256,8 +259,8 @@ class App {
 
       // Initialize Audio Recorder
       this.audioRecorder = new AudioRecorder(this.stream, (data) => {
-        // Only send audio if connected, mic is on, AND agent is NOT speaking
-        if (this.isConnected && this.ws && this.isMicOn && !this.isAgentSpeaking) {
+        // Only send audio if connected and mic is on
+        if (this.isConnected && this.ws && this.isMicOn) {
           this.sendAudioChunk(data);
         }
       });
@@ -320,10 +323,7 @@ class App {
     if (this.recognition) {
       try {
         if (this.isMicOn) {
-          // Only start if agent is NOT speaking to prevent echo
-          if (!this.isAgentSpeaking) {
-            this.recognition.start();
-          }
+          this.recognition.start();
         } else {
           this.recognition.stop();
         }
@@ -350,22 +350,20 @@ class App {
 
     if (isPlaying) {
       this.updateStatus('Agent Speaking', 'agent-speaking');
-      // Stop recognition to prevent self-transcription
       if (this.recognition) {
         try {
           this.recognition.stop();
         } catch (e) {
-          // ignore already stopped
+          console.error("Failed to stop recognition:", e);
         }
       }
     } else {
       this.updateStatus('Connected', 'connected');
-      // Resume recognition if mic is supposed to be on
-      if (this.isMicOn && this.recognition) {
+      if (this.recognition && this.isMicOn) {
         try {
           this.recognition.start();
         } catch (e) {
-          console.error("Failed to resume recognition:", e);
+          console.error("Failed to start recognition:", e);
         }
       }
     }
@@ -438,6 +436,15 @@ class App {
     const data = JSON.parse(event.data);
     this.hideThinking();
 
+    if (this.isWaitingForConfirmation) {
+      this.messageBuffer.push(data);
+      return;
+    }
+
+    this.processMessage(data);
+  }
+
+  processMessage(data) {
     if (data.audio) {
       this.audioPlayer.play(data.audio.data);
     }
@@ -462,8 +469,139 @@ class App {
       } else if (data.widget === 'return_label') {
         const itemName = data.item_name || 'Medicine';
         this.renderReturnLabelWidget(itemName);
+      } else if (data.widget === 'scan_barcode') {
+        this.playScanAnimation();
+      } else if (data.widget === 'medication_item') {
+        const medicationName = data.medication_name || 'Insulin';
+        this.renderMedicationWidget(medicationName);
+        this.isWaitingForConfirmation = true;
+      } else if (data.widget === 'route_map') {
+        this.renderRouteWidget();
       }
     }
+  }
+
+  flushMessageBuffer() {
+    this.isWaitingForConfirmation = false;
+    const buffer = this.messageBuffer;
+    this.messageBuffer = [];
+    
+    for (let i = 0; i < buffer.length; i++) {
+        this.processMessage(buffer[i]);
+        if (this.isWaitingForConfirmation) {
+            // Another widget triggered waiting, return the rest to the buffer
+            this.messageBuffer = buffer.slice(i + 1);
+            break;
+        }
+    }
+  }
+
+  renderRouteWidget() {
+    const div = document.createElement('div');
+    div.className = 'message agent';
+
+    // Mockup of a Map Widget interface using the uploaded map image
+    div.innerHTML = `
+      <div class="widget-return" style="margin-top: 1rem; border: 2px solid var(--primary-color); display: flex; flex-direction: column;">
+        <div class="item-details" style="align-items: center; justify-content: center; width: 100%; border-bottom: 1px solid #e0e0e0; padding-bottom: 1rem;">
+          <div style="width: 100%; position: relative;">
+            <img src="/static/map.png" alt="Delivery Route Map" style="width: 100%; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <div style="position: absolute; bottom: 12px; left: 12px; background: rgba(0,0,0,0.7); color: white; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 0.9rem;">
+              Distance: 2 miles
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem;">
+            <button class="btn-confirm" id="btnRoutePrint" style="flex: 1; font-size: 0.9rem; padding: 0.75rem;"><span class="material-icons" style="vertical-align: middle; font-size: 1.1rem; margin-right: 4px;">print</span> Print</button>
+            <button class="btn-confirm" id="btnRouteMobile" style="flex: 1; font-size: 0.9rem; padding: 0.75rem;"><span class="material-icons" style="vertical-align: middle; font-size: 1.1rem; margin-right: 4px;">send_to_mobile</span> To Mobile</button>
+            <button class="btn-cancel" id="btnRouteCancel" style="flex: 1; font-size: 0.9rem; padding: 0.75rem; background: #ea4335; color: white; border: none; border-radius: 8px; cursor: pointer;"><span class="material-icons" style="vertical-align: middle; font-size: 1.1rem; margin-right: 4px;">cancel</span> Cancel</button>
+        </div>
+      </div>
+    `;
+
+    this.chatMessages.appendChild(div);
+    this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+
+    const btnPrint = div.querySelector('#btnRoutePrint');
+    const btnMobile = div.querySelector('#btnRouteMobile');
+    const btnCancel = div.querySelector('#btnRouteCancel');
+
+    btnPrint.addEventListener('click', () => {
+      btnPrint.disabled = true;
+      btnPrint.innerHTML = '<span class="material-icons" style="vertical-align: middle; font-size: 1.1rem; margin-right: 4px;">check</span> Printed';
+      btnPrint.style.background = '#34a853';
+      this.messageInput.value = "I have printed the route.";
+      this.sendMessage();
+    });
+
+    btnMobile.addEventListener('click', () => {
+      btnMobile.disabled = true;
+      btnMobile.innerHTML = '<span class="material-icons" style="vertical-align: middle; font-size: 1.1rem; margin-right: 4px;">check</span> Sent';
+      btnMobile.style.background = '#34a853';
+      this.messageInput.value = "I have sent the route to my mobile device.";
+      this.sendMessage();
+    });
+
+    btnCancel.addEventListener('click', () => {
+      btnCancel.disabled = true;
+      btnCancel.innerHTML = '<span class="material-icons" style="vertical-align: middle; font-size: 1.1rem; margin-right: 4px;">close</span> Canceled';
+      btnCancel.style.background = '#9e9e9e';
+      this.messageInput.value = "I have canceled the route.";
+      this.sendMessage();
+    });
+  }
+
+  playScanAnimation() {
+    const scannerLine = document.getElementById('scannerLine');
+    if (scannerLine) {
+      // Remove class if it exists to reset the animation
+      scannerLine.classList.remove('scanning');
+      // Trigger reflow to restart animation
+      void scannerLine.offsetWidth;
+      scannerLine.classList.add('scanning');
+    }
+  }
+
+  renderMedicationWidget(medicationName) {
+    const div = document.createElement('div');
+    div.className = 'message agent';
+
+    // Set picture based on name. Assuming images are named insulin.png or creon.png
+    let imgSrc = `/static/${medicationName.toLowerCase().replace(/\\s+/g, '_')}.png`;
+
+    div.innerHTML = `
+      Please confirm you've added the medication to the package:
+      <div class="widget-return" style="margin-top: 1rem; border: 2px solid var(--primary-color);">
+        <div class="item-details" style="align-items: flex-start;">
+          <div class="item-image" style="width: 120px; height: 120px; background: white; border: 1px solid #e0e0e0;">
+            <img src="${imgSrc}" alt="${medicationName}" style="width: 100%; height: 100%; object-fit: contain; padding: 0.5rem;" onerror="this.src='/static/medicine.png'" />
+          </div>
+          <div class="item-info">
+            <h4 style="font-size: 1.25rem;">${medicationName}</h4>
+            <div class="price" style="font-size: 1.15rem; margin-top: 0.5rem;">$99.00</div>
+          </div>
+        </div>
+        <button class="btn-confirm" id="btnAddMedication_${medicationName.replace(/\\s+/g, '')}" style="font-size: 1rem; padding: 1rem; margin-top: 0.5rem;">Confirm adding</button>
+      </div>
+    `;
+
+    this.chatMessages.appendChild(div);
+    this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+
+    const addBtn = div.querySelector(`#btnAddMedication_${medicationName.replace(/\\s+/g, '')}`);
+    addBtn.addEventListener('click', () => {
+      addBtn.disabled = true;
+      addBtn.innerHTML = '<span class="material-icons" style="vertical-align: middle; font-size: 1.25rem; margin-right: 0.25rem;">check_circle</span> Added to Package';
+      addBtn.style.background = '#34a853';
+
+      this.messageInput.value = `I've added ${medicationName} to the package.`;
+      
+
+
+      this.sendMessage();
+
+      this.flushMessageBuffer();
+    });
   }
 
   renderReturnWidget(itemName) {
@@ -613,22 +751,26 @@ class App {
     if (!this.boundingBoxCanvas || !this.video) return;
     const ctx = this.boundingBoxCanvas.getContext('2d');
 
-    // Set internal canvas resolution to match true video source resolution
-    this.boundingBoxCanvas.width = this.video.videoWidth;
-    this.boundingBoxCanvas.height = this.video.videoHeight;
+    // Only set width/height if it changes, to avoid implicit clear
+    if (this.boundingBoxCanvas.width !== this.video.videoWidth || this.boundingBoxCanvas.height !== this.video.videoHeight) {
+      this.boundingBoxCanvas.width = this.video.videoWidth;
+      this.boundingBoxCanvas.height = this.video.videoHeight;
+    }
 
-    const ymin = (parseInt(yminStr, 10) / 1000) * this.video.videoHeight;
-    // X coordinates must be flipped because the video CSS has transform: scaleX(-1)
-    const rawXmin = (parseInt(xminStr, 10) / 1000) * this.video.videoWidth;
-    const rawXmax = (parseInt(xmaxStr, 10) / 1000) * this.video.videoWidth;
+    const now = Date.now();
+    if (!this.lastDrawTime || now - this.lastDrawTime > 500) {
+      ctx.clearRect(0, 0, this.boundingBoxCanvas.width, this.boundingBoxCanvas.height);
+      this.lastDrawTime = now;
+    }
 
-    // Reverse the X coordinates
+    const ymin = (parseFloat(yminStr) / 1000) * this.video.videoHeight;
+    const rawXmin = (parseFloat(xminStr) / 1000) * this.video.videoWidth;
+    const ymax = (parseFloat(ymaxStr) / 1000) * this.video.videoHeight;
+    const rawXmax = (parseFloat(xmaxStr) / 1000) * this.video.videoWidth;
+
+    // Reverse the X coordinates to account for the mirrored view
     const xmin = this.video.videoWidth - rawXmax;
     const xmax = this.video.videoWidth - rawXmin;
-
-    const ymax = (parseInt(ymaxStr, 10) / 1000) * this.video.videoHeight;
-
-    ctx.clearRect(0, 0, this.boundingBoxCanvas.width, this.boundingBoxCanvas.height);
 
     ctx.beginPath();
     ctx.setLineDash([8, 8]);

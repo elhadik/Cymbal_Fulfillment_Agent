@@ -1,3 +1,4 @@
+INFO:__main__:Initialized Vertex AI with project elhadik-sandbox-2 and location us-central1
  * Serving Flask app 'app'
  * Debug mode: off
 INFO:werkzeug:[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
@@ -5,3 +6,34 @@ INFO:werkzeug:[31m[1mWARNING: This is a development server. Do not use it in a
  * Running on http://127.0.0.1:8080
  * Running on http://172.17.235.59:8080
 INFO:werkzeug:[33mPress CTRL+C to quit[0m
+INFO:__main__:New WebSocket connection established
+INFO:__main__:Connected to Gemini Live API
+INFO:__main__:Starting receive_from_client loop
+INFO:__main__:Starting send_to_client loop
+INFO:__main__:Received message from client: dict_keys(['text'])
+INFO:__main__:Sent text chunk to client: **Initiating Barcode Scan**
+
+I've registered the user's explicit instruction to "Scan it", which I interpret as a command to start a barcode scan for an order that contains "insulin and creon." Following the operational workflow and guidelines, I will first invoke the `scan_barcode()` tool. I understand that the fulfillment script should not begin until AFTER the `scan_barcode()` tool is called, and a two-second waiting period has elapsed.
+
+
+
+INFO:__main__:Received tool call: function_calls=[FunctionCall(
+  args={},
+  id='function-call-15174623581189053058',
+  name='scan_barcode'
+)]
+INFO:__main__:Sending scan_barcode command to client
+INFO:__main__:Sent tool responses for ['scan_barcode']
+INFO:__main__:Sent text chunk to client: **Processing the Order Details**
+
+I have just completed the barcode scan and observed the prescribed wait time. Now, I'm fully engaged in following "The Fulfillment Script" and "Response Guidelines". My top priority is adhering precisely to the order of operations, including the controlled substance handling for "Insulin" at 37°C. I am now prepared to call `show_medication_widget` with 'Insulin' after introducing the medications. I will wait for user confirmation before proceeding.
+
+
+
+INFO:__main__:Sent text chunk to client: **Initiating the Fulfillment Process**
+
+I've confirmed the barcode scan and the hold time, and I am now ready to begin the fulfillment process. I am methodically following "The Fulfillment Script" and the "Response Guidelines". The script clearly outlines the order: Insulin, requiring 37°C storage, followed by Creon at room temperature. I'm focusing on "Insulin" first, per the script's instruction. I will now call `show_medication_widget` with "Insulin" after I discuss it, and await confirmation.
+
+
+
+INFO:__main__:Client disconnected
